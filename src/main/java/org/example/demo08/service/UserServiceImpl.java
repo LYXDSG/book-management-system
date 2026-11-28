@@ -36,6 +36,13 @@ public class UserServiceImpl implements UserService{
  * userMapper的值，直接判断就行，再新建一个user对象接收数据
  */
         if(userMapper.findByName(safeName)!=null) throw new BusinessException(400,"用户名已存在");
+        //这一步前置验证，虽然这一条逻辑上可以用唯一索引替代，
+        //但没有这一步快速失败的话每条请求都需要建造一次BCrypt然后再插入表中尝试，重名才报错。会导致以下问题
+        //a.重复跑昂贵的BCrypt(故意慢防破解)，且会浪费自增id导致空洞
+        //b.抛异常要抓整条调用栈(fillInStackTrace)开销很大
+        //c.唯一索引报错都是DuplicateKeyException，
+        //如果有多个唯一索引都报这个错就无法区分究竟是哪个字段出了问题
+
         User user=new User();
         //3.密码哈希，什么是哈希？为什么要哈希？
         //哈希就是"绞肉机"，能把密码变成唯一的哈希码，但无法再转回密码，就像绞肉一样不可逆（属于特性）。
@@ -74,7 +81,8 @@ public class UserServiceImpl implements UserService{
 // ==，!=比的是引用不是内容，hash和user.getPassword()都是单独的String所以!=永远为真
 //        if (!hash.equals(user.getPassword())) throw new BusinessException(400,"用户名或密码错误");
         if(!passwordEncoder.matches(dto.getPassword(),user.getPassword())) throw new BusinessException(400,"用户名或密码错误");
-        //用.equals()替代。这个比的才是内容
+        //用.equals()替代。这个比的才是内容.用BCrypt就不能用.equals()简单比较内容了，因为每次随机盐不同
+        //生成的密码哈希码必不同，但是.matches()可以抠出旧码中的旧盐，所以能进行比较
         //两关都过了返回user
         return user;
     }

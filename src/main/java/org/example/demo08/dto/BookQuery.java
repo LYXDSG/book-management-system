@@ -2,9 +2,6 @@ package org.example.demo08.dto;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import lombok.Data;
-import org.springdoc.core.converters.models.Sort;
-
 
 
 public class BookQuery {
@@ -47,7 +44,7 @@ public class BookQuery {
     }
     //计算SQL的LIMIT偏移量，偏移量=（页数-1）*每页条数
 
-    public String safeKeyWord(){
+    public String safeKeyword(){
         return keyword ==null?"":keyword.trim();
     }
     //吧keyword归一化：null->空串，并去掉首位空格（" java "和"java"应该搜出来的结果相同）

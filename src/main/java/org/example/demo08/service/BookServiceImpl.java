@@ -24,7 +24,7 @@ public class BookServiceImpl implements BookService {
     @Override
     public PageResult<Book> page(BookQuery query){
         //(1)业务规则，关键词null统一转成空串，这样SQL里的'%%'才能匹配全部（=纯分页）
-        String keyword =query.safeKeyWord();
+        String keyword =query.safeKeyword();
 
         //(2)先查总数：为零就直接返回空列表，省掉一次没必要的查询
         long total =bookMapper.countByKeyword(keyword);
@@ -65,6 +65,8 @@ public class BookServiceImpl implements BookService {
         book.setId(id);
         //再兜一层，以Service收到的id为准
         //Q；兜一层啥意思
+        //就是要把传入的book参数的id改成和参数传的那个id，
+        //不然update不会找参数传的那个id的位置修改而是根据book的id来改
         bookMapper.update(book);
     }
 

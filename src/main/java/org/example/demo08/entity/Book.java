@@ -20,6 +20,18 @@ public class Book {
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
 
+    public Book(Long id, String title, String author, BigDecimal price, Integer stock, LocalDateTime createTime, LocalDateTime updateTime) {
+        this.id = id;
+        this.title = title;
+        this.author = author;
+        this.price = price;
+        this.stock = stock;
+        this.createTime = createTime;
+        this.updateTime = updateTime;
+    }
+
+    public Book() {}
+
     public String getAuthor() {
         return author;
     }
