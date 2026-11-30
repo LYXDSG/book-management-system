@@ -30,11 +30,17 @@ public class LoginInterceptor implements HandlerInterceptor {
         if(HttpMethod.OPTIONS.matches(request.getMethod())) return true;
 
         //(2)查询开放：GET是只读语义，放行
-        if(HttpMethod.GET.matches(request.getMethod())) return true;
+//        if(HttpMethod.GET.matches(request.getMethod())) return true;
+        //默认拒绝+白名单放行思维，更能保证数据安全性
+        //(2+)新增查看用户个人订单拦截，公开的图书查询才放行
+        String uri = request.getRequestURI();
+        if(HttpMethod.GET.matches(request.getMethod())&&(uri.equals("/api/books")||(uri.startsWith("/api/books/")))) return true;
 
         //(3)其余方法：(POST/PUT/DELETE)必须带有效token
         String token =request.getHeader(TOKEN_HEADER);
+        //读取请求头里面的token值
         String username=tokenStore.getUsername(token);
+        //那刚刚读取的token值来找人名，找到就放行
 
         if(username==null){
             /*

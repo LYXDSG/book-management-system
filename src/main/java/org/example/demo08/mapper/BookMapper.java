@@ -55,4 +55,16 @@ public interface BookMapper {
     //删除：返回0说明这条数据本来就不存在
     @Delete("delete from book where id=#{id}")
     int deleteById(@Param("id") Long id);
+
+    //新增订单减少图书库存数
+//    @Update("update book set stock=#{stock}-1 where id=#{id}")
+//    int deductStock(Book book);
+    //这句有两个致命问题
+    //1.用Java传进来的旧值#{stock}去覆盖数据库，两线程同时读到库存10都算10-1=9写回去
+    //-->少扣超卖，且买多本时不能写死-1
+    //2.没加AND stock >= #{quantity}->库存剩一本别人买5本，直接扣成-4.负库存
+
+    //不用传整个Book对象，直接改成原子行锁写法
+    @Update("update book set stock = stock-#{quantity} where id=#{bookId} and stock >=#{quantity}")
+    int deductStock (@Param("bookId") Long bookId,@Param("quantity") Integer quantity);
 }
