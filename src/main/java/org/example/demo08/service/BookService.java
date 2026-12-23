@@ -31,4 +31,6 @@ public interface BookService {
     void delete (Long id);
     //按id删除，id不存在抛BusinessException（404）
 
+    void updateStatus(Long id ,Integer status);
+
 }

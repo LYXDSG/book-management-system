@@ -2,8 +2,10 @@ package org.example.demo08.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.example.demo08.common.PageResult;
 import org.example.demo08.common.Result;
 import org.example.demo08.dto.OrderCreateDTO;
+import org.example.demo08.dto.OrderQuery;
 import org.example.demo08.entity.Order;
 import org.example.demo08.interceptor.LoginInterceptor;
 import org.example.demo08.service.OrderService;
@@ -29,7 +31,18 @@ public class OrderController {
     }
 
     @GetMapping
-    public Result<List<Order>> ListMyOrders(HttpServletRequest request){
-        return Result.ok(orderService.listMyOrders((String)request.getAttribute(LoginInterceptor.LOGIN_USER)));
+    public Result<PageResult<Order>> listMyOrders(
+            HttpServletRequest request,
+            //GetMapping没有JSON不能用@RequestBody
+            @Valid OrderQuery query) {
+        String username = (String) request.getAttribute(LoginInterceptor.LOGIN_USER);
+        return Result.ok(orderService.listMyOrders(username,query));
+    }
+
+    @PostMapping("/{id}/cancel")
+    public Result<Void> cancelOrder(HttpServletRequest request,@PathVariable Long id){
+        String username = (String) request.getAttribute(LoginInterceptor.LOGIN_USER);
+        orderService.cancelOrder(username,id);
+        return Result.ok("订单已取消，库存已回补",null);
     }
 }

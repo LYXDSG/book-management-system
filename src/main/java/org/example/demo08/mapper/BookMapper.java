@@ -14,8 +14,8 @@ public interface BookMapper {
     //A：limit(offset,rowcount)等价于limit rowcount offset skipcount，
     //limit(20,10)就是limit 10 offset 20，也就是跳过20条再拿10条，表示20-30条数据
     //顺带复习一下group by
-    @Select(" select * from book where title like concat ('%',#{keyword},'%')"+
-    " or author like concat('%',#{keyword},'%') order by ${sortBy} ${order} limit #{offset},#{size}")
+    @Select(" select * from book where status=1 and (title like concat ('%',#{keyword},'%')"+
+    " or author like concat('%',#{keyword},'%') )order by ${sortBy} ${order} limit #{offset},#{size}")
     //concat()拼接字符串
     //注意有两个参数是${},${}和#{}的区别：
     //#{}传值：里面的值不会写进SQL，而是在SQL里面的相应位置传一个?，再在参数列表记录传入的值
@@ -29,8 +29,8 @@ public interface BookMapper {
     //上面那条查询"总共能查出多少条"，用于前端计算总页数，条件必须和上面完全一致
     //Q：这两个接口有啥区别，分别干啥的
     //A：第一个接口返回这一页的内容，第二个接口返回总条数
-    @Select(" select count(*) from book where title like concat('%',#{keyword},'%')" +
-            " or author like concat('%',#{keyword},'%')")
+    @Select(" select count(*) from book where status=1 and (title like concat('%',#{keyword},'%')" +
+            " or author like concat('%',#{keyword},'%'))")
     long countByKeyword(@Param("keyword") String keyword);
 
     //按主键查一本，查不到返回null，Service负责把null变成"图书不存在"
@@ -67,4 +67,12 @@ public interface BookMapper {
     //不用传整个Book对象，直接改成原子行锁写法
     @Update("update book set stock = stock-#{quantity} where id=#{bookId} and stock >=#{quantity}")
     int deductStock (@Param("bookId") Long bookId,@Param("quantity") Integer quantity);
+
+    //改状态
+    @Update("update book set status=#{status} where id=#{id}")
+    int updateStatus (@Param("id")Long id , @Param("status")Integer status);
+
+    //补库存
+    @Update("update book set stock=stock+#{quantity} where id=#{id}")
+    int restoreStock (@Param("id")Long id, @Param("quantity")Integer quantity);
 }

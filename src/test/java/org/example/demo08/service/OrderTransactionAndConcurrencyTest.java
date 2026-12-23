@@ -3,6 +3,7 @@ package org.example.demo08.service;
 import org.example.demo08.common.BusinessException;
 import org.example.demo08.dto.OrderCreateDTO;
 import org.example.demo08.entity.Book;
+import org.example.demo08.entity.Order;
 import org.example.demo08.mapper.BookMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -147,6 +148,88 @@ public class OrderTransactionAndConcurrencyTest {
             assertEquals(totalThreads - initialStock, stockOutCount.get(), "应恰好 40 人因库存不足被拒");
             assertEquals(0, afterBook.getStock(), "最终库存必须精准归 0，绝不能为负！");
             assertEquals(initialStock, realOrders, "真实订单数必须恰好等于 10！");
+        } finally {
+            pool.shutdown();
+            if (bookId != null) {
+                jdbcTemplate.update("DELETE FROM t_order WHERE book_id = ?", bookId);
+                jdbcTemplate.update("DELETE FROM book WHERE id = ?", bookId);
+            }
+            jdbcTemplate.update("DELETE FROM t_user WHERE username = ?", testUser);
+        }
+    }
+
+    // ==================== 实验③：50 线程同一毫秒狂点取消同一笔订单（防双倍回补库存） ====================
+    @Test
+    void fiftyThreadsCancelSameOrder_restoreStockExactlyOnce() throws InterruptedException {
+        String testUser = "cancel_user_" + UUID.randomUUID().toString().substring(0, 8);
+        Long bookId = null;
+        int totalThreads = 50;
+        int initialStock = 10;
+        int buyQty = 3;
+        ExecutorService pool = Executors.newFixedThreadPool(totalThreads);
+
+        try {
+            // 1. 准备测试用户 + 库存 10 的图书，并正常下单买 3 本（库存降为 7）
+            jdbcTemplate.update("INSERT INTO t_user (username, password) VALUES (?, ?)", testUser, "test_pwd");
+            Book book = new Book();
+            book.setTitle("并发取消防刷库存测试书");
+            book.setAuthor("tester");
+            book.setPrice(new BigDecimal("39.90"));
+            book.setStock(initialStock);
+            bookMapper.insert(book);
+            bookId = book.getId();
+
+            OrderCreateDTO dto = new OrderCreateDTO();
+            dto.setBookId(bookId);
+            dto.setQuantity(buyQty);
+            Order order = orderService.createOrder(testUser, dto);
+            assertEquals(initialStock - buyQty, bookMapper.findById(bookId).getStock());
+
+            CountDownLatch startGun = new CountDownLatch(1);
+            CountDownLatch doneLatch = new CountDownLatch(totalThreads);
+            AtomicInteger successCount = new AtomicInteger(0);
+            AtomicInteger rejectedCount = new AtomicInteger(0);
+            AtomicInteger otherErrorCount = new AtomicInteger(0);
+
+            final Long orderId = order.getId();
+            for (int i = 0; i < totalThreads; i++) {
+                pool.submit(() -> {
+                    try {
+                        startGun.await();
+                        orderService.cancelOrder(testUser, orderId);
+                        successCount.incrementAndGet();
+                    } catch (BusinessException e) {
+                        rejectedCount.incrementAndGet();
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                        otherErrorCount.incrementAndGet();
+                    } finally {
+                        doneLatch.countDown();
+                    }
+                });
+            }
+
+            // 2. 发令枪响：50 个线程同一毫秒齐冲 cancelOrderAtomic 行锁！
+            startGun.countDown();
+            doneLatch.await();
+
+            // 3. 查真实 MySQL 验账：必须只成功 1 次、库存精确回到 10（绝不翻倍）
+            Book afterBook = bookMapper.findById(bookId);
+            String finalStatus = jdbcTemplate.queryForObject(
+                    "SELECT status FROM t_order WHERE id = ?", String.class, orderId);
+
+            System.out.println("====== 实验③ 50 并发取消同一订单战报 ======");
+            System.out.println("取消成功线程 = " + successCount.get()
+                    + "，被拒线程 = " + rejectedCount.get()
+                    + "，其他异常 = " + otherErrorCount.get()
+                    + "，MySQL最终库存 = " + afterBook.getStock()
+                    + "（预期 " + initialStock + "），订单状态 = " + finalStatus);
+
+            assertEquals(0, otherErrorCount.get(), "不应出现非预期异常");
+            assertEquals(1, successCount.get(), "同一笔订单只允许取消成功 1 次");
+            assertEquals(totalThreads - 1, rejectedCount.get(), "其余 49 个并发线程必须被原子条件更新挡回");
+            assertEquals(initialStock, afterBook.getStock(), "库存必须精确回补 1 次回到 10，绝不能刷爆！");
+            assertEquals("CANCELLED", finalStatus);
         } finally {
             pool.shutdown();
             if (bookId != null) {

@@ -1,20 +1,18 @@
-package org.example.demo08.service;
+package org.example.demo08.service.impl;
 
 import org.example.demo08.common.BusinessException;
 import org.example.demo08.dto.LoginDTO;
 import org.example.demo08.dto.RegisterDTO;
 import org.example.demo08.entity.User;
 import org.example.demo08.mapper.UserMapper;
+import org.example.demo08.service.UserService;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.util.DigestUtils;
-
-import java.nio.charset.StandardCharsets;
 
 @Service
 
-public class UserServiceImpl implements UserService{
+public class UserServiceImpl implements UserService {
 
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;

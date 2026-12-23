@@ -5,6 +5,8 @@ import org.example.demo08.common.PageResult;
 import org.example.demo08.dto.BookQuery;
 import org.example.demo08.entity.Book;
 import org.example.demo08.mapper.BookMapper;
+import org.example.demo08.mapper.OrderMapper;
+import org.example.demo08.service.impl.BookServiceImpl;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -19,6 +21,9 @@ public class BookServiceImplTest {
 
     @Mock
     private BookMapper bookMapper;
+
+    @Mock
+    private OrderMapper orderMapper;
 
     @InjectMocks
     private BookServiceImpl bookService;
@@ -72,5 +77,25 @@ public class BookServiceImplTest {
 
         assertEquals(404,ex.getCode());
         assertEquals("要删除的图书不存在：id=1",ex.getMessage());
+    }
+
+    @Test
+    void deleteBookWithHistoryOrders_shouldThrow400() {
+        when(orderMapper.countByBookId(1L)).thenReturn(2L);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> bookService.delete(1L));
+
+        assertEquals(400, ex.getCode());
+        verify(bookMapper, never()).deleteById(anyLong());
+    }
+
+    @Test
+    void updateStatus_invalidOrNull_shouldThrow400() {
+        BusinessException exNull = assertThrows(BusinessException.class, () -> bookService.updateStatus(1L, null));
+        BusinessException exInvalid = assertThrows(BusinessException.class, () -> bookService.updateStatus(1L, 2));
+
+        assertEquals(400, exNull.getCode());
+        assertEquals(400, exInvalid.getCode());
+        verify(bookMapper, never()).updateStatus(anyLong(), anyInt());
     }
 }

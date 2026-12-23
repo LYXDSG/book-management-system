@@ -1,6 +1,8 @@
 package org.example.demo08.service;
 
+import org.example.demo08.common.PageResult;
 import org.example.demo08.dto.OrderCreateDTO;
+import org.example.demo08.dto.OrderQuery;
 import org.example.demo08.entity.Order;
 
 import java.util.List;
@@ -10,5 +12,8 @@ public interface OrderService {
     Order createOrder(String username, OrderCreateDTO dto);
 
     //查看我的订单
-    List<Order> listMyOrders(String username);
+    PageResult<Order> listMyOrders(String username, OrderQuery query);
+
+    //取消订单
+    void cancelOrder(String username,Long orderId);
 }

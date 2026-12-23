@@ -2,14 +2,15 @@ package org.example.demo08.dto;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
 
 public class BookDTO {
-    @NotNull(message="书名不能为空")
+    @NotBlank(message="书名不能为空")
     private String title;
-    @NotNull(message="作者不能为空")
+    @NotBlank(message="作者不能为空")
     private String author;
     @NotNull(message="价格不能为空")
     @DecimalMin(value="0.00",message="价格不能是负数")

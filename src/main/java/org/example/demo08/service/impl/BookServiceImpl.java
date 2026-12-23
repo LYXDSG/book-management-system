@@ -1,9 +1,11 @@
-package org.example.demo08.service;
+package org.example.demo08.service.impl;
 
 import org.example.demo08.common.BusinessException;
 import org.example.demo08.common.PageResult;
 import org.example.demo08.dto.BookQuery;
 import org.example.demo08.mapper.BookMapper;
+import org.example.demo08.mapper.OrderMapper;
+import org.example.demo08.service.BookService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.example.demo08.entity.Book;
@@ -16,9 +18,11 @@ import java.util.List;
 public class BookServiceImpl implements BookService {
 
     private final BookMapper bookMapper;
-
-    public BookServiceImpl(BookMapper bookMapper){
+    private final OrderMapper orderMapper;
+    public BookServiceImpl(BookMapper bookMapper,OrderMapper orderMapper)
+    {
         this.bookMapper=bookMapper;
+        this.orderMapper=orderMapper;
     }
 
     @Override
@@ -72,10 +76,28 @@ public class BookServiceImpl implements BookService {
 
     @Override
     @Transactional(rollbackFor=Exception.class)
+//    public void delete(Long id){
+//        int rows =bookMapper.deleteById(id);
+//        //返回值=真正删掉的行数
+//        if(rows==0) throw new BusinessException(404,"要删除的图书不存在：id="+id);
+//    }
+    //Q；为啥删除的要用这种写法，能不能也用修改的那种判断id存在与否的方法
+    //A：没必要浪费一次查询的功夫，直接用row就能判断到底删没删,
+    // 因为其实delete底层也用了带where的sql语句找过一遍了，不用重复找
+
+    //新版删除，如果存在历史订单则不能删除，改为下架
     public void delete(Long id){
-        int rows =bookMapper.deleteById(id);
-        //返回值=真正删掉的行数
+        //有历史订单改为下架
+        if(orderMapper.countByBookId(id)>0) throw new BusinessException(400,"该图书已有历史订单请改用下架");
+        int rows = bookMapper.deleteById(id);
         if(rows==0) throw new BusinessException(404,"要删除的图书不存在：id="+id);
     }
-    //Q；为啥删除的要用这种写法，能不能也用修改的那种判断id存在与否的方法
+
+    @Override
+    @Transactional(rollbackFor=Exception.class)
+    public void updateStatus(Long id,Integer status){
+        if(status==null||(status!=0&&status!=1)) throw new BusinessException(400,"status不能为null，只能是1（在售），0（下架）");
+        int rows = bookMapper.updateStatus(id,status);
+        if(rows==0) throw new BusinessException(404,"要修改的图书不存在：id="+id);
+    }
 }

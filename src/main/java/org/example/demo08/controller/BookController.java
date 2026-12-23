@@ -7,7 +7,6 @@ import org.example.demo08.dto.BookDTO;
 import org.example.demo08.dto.BookQuery;
 import org.example.demo08.entity.Book;
 import org.example.demo08.service.BookService;
-import org.example.demo08.service.BookServiceImpl;
 import org.springframework.web.bind.annotation.*;
 
 @RestController

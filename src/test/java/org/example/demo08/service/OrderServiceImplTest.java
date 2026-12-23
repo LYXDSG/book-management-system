@@ -8,6 +8,7 @@ import org.example.demo08.entity.User;
 import org.example.demo08.mapper.BookMapper;
 import org.example.demo08.mapper.OrderMapper;
 import org.example.demo08.mapper.UserMapper;
+import org.example.demo08.service.impl.OrderServiceImpl;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -114,5 +115,90 @@ public class OrderServiceImplTest {
         verify(bookMapper,times(1)).findById(anyLong());
         verify(bookMapper,times(1)).deductStock(anyLong(),anyInt());
         verify(orderMapper,never()).insert(any(Order.class));
+    }
+
+    @Test
+    void createOrder_unlistedBook_shouldThrow400() {
+        OrderCreateDTO dto = new OrderCreateDTO();
+        dto.setBookId(1L);
+        dto.setQuantity(1);
+
+        User user = new User();
+        user.setId(10L);
+        Book book = new Book();
+        book.setId(1L);
+        book.setStatus(0);
+
+        when(userMapper.findByName("alice")).thenReturn(user);
+        when(bookMapper.findById(1L)).thenReturn(book);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> orderService.createOrder("alice", dto));
+
+        assertEquals(400, ex.getCode());
+        verify(bookMapper, never()).deductStock(anyLong(), anyInt());
+        verify(orderMapper, never()).insert(any(Order.class));
+    }
+
+    @Test
+    void cancelOrder_otherUserOrder_shouldThrow403() {
+        User alice = new User();
+        alice.setId(10L);
+        Order bobOrder = new Order();
+        bobOrder.setId(99L);
+        bobOrder.setUserId(20L);
+        bobOrder.setBookId(1L);
+        bobOrder.setQuantity(2);
+        bobOrder.setStatus("PAID");
+
+        when(userMapper.findByName("alice")).thenReturn(alice);
+        when(orderMapper.findById(99L)).thenReturn(bobOrder);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> orderService.cancelOrder("alice", 99L));
+
+        assertEquals(403, ex.getCode());
+        verify(orderMapper, never()).cancelOrderAtomic(anyLong(), anyLong());
+        verify(bookMapper, never()).restoreStock(anyLong(), anyInt());
+    }
+
+    @Test
+    void cancelOrder_alreadyCancelled_shouldThrow400WithoutRestoringStock() {
+        User alice = new User();
+        alice.setId(10L);
+        Order order = new Order();
+        order.setId(99L);
+        order.setUserId(10L);
+        order.setBookId(1L);
+        order.setQuantity(3);
+        order.setStatus("CANCELLED");
+
+        when(userMapper.findByName("alice")).thenReturn(alice);
+        when(orderMapper.findById(99L)).thenReturn(order);
+        when(orderMapper.cancelOrderAtomic(99L, 10L)).thenReturn(0);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> orderService.cancelOrder("alice", 99L));
+
+        assertEquals(400, ex.getCode());
+        verify(bookMapper, never()).restoreStock(anyLong(), anyInt());
+    }
+
+    @Test
+    void cancelOrder_success_shouldRestoreExactOrderQuantity() {
+        User alice = new User();
+        alice.setId(10L);
+        Order order = new Order();
+        order.setId(99L);
+        order.setUserId(10L);
+        order.setBookId(5L);
+        order.setQuantity(3);
+        order.setStatus("PAID");
+
+        when(userMapper.findByName("alice")).thenReturn(alice);
+        when(orderMapper.findById(99L)).thenReturn(order);
+        when(orderMapper.cancelOrderAtomic(99L, 10L)).thenReturn(1);
+
+        orderService.cancelOrder("alice", 99L);
+
+        verify(orderMapper, times(1)).cancelOrderAtomic(99L, 10L);
+        verify(bookMapper, times(1)).restoreStock(5L, 3);
     }
 }

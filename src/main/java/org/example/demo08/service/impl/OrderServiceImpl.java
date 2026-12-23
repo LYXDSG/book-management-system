@@ -1,13 +1,16 @@
-package org.example.demo08.service;
+package org.example.demo08.service.impl;
 
 import org.example.demo08.common.BusinessException;
+import org.example.demo08.common.PageResult;
 import org.example.demo08.dto.OrderCreateDTO;
+import org.example.demo08.dto.OrderQuery;
 import org.example.demo08.entity.Book;
 import org.example.demo08.entity.Order;
 import org.example.demo08.entity.User;
 import org.example.demo08.mapper.BookMapper;
 import org.example.demo08.mapper.OrderMapper;
 import org.example.demo08.mapper.UserMapper;
+import org.example.demo08.service.OrderService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,7 +20,7 @@ import java.util.UUID;
 
 @Service
 
-public class OrderServiceImpl implements OrderService{
+public class OrderServiceImpl implements OrderService {
 
     private final UserMapper userMapper;
     private final BookMapper bookMapper;
@@ -43,6 +46,9 @@ public class OrderServiceImpl implements OrderService{
         Book book = bookMapper.findById(dto.getBookId());
         if(book==null) throw new BusinessException(404,"图书不存在,id="+dto.getBookId());
 
+        //新增检查状态
+        if(book.getStatus()==null||book.getStatus()!=1) throw new BusinessException(400,"该图书不处于在售状态");
+
         //3.原子行锁扣库存
         int val= bookMapper.deductStock(book.getId(),dto.getQuantity());
         if(val==0) throw new BusinessException(400,"库存不足，下单失败");
@@ -67,9 +73,38 @@ public class OrderServiceImpl implements OrderService{
     }
 
     @Override
-    public List<Order> listMyOrders(String username){
+    public PageResult<Order> listMyOrders(String username, OrderQuery query){
         User user = userMapper.findByName(username);
         if(user==null) throw new BusinessException(401,"用户不存在或登录状态已失效");
-        return orderMapper.findByUserId(user.getId());
+
+        //先查总数，没有就返回空pageResult
+        long total = orderMapper.countByUserId(user.getId(),query.safeStatus());
+        if(total==0) return new PageResult<>(0,query.safePage(),query.safeSize(),List.of());
+
+        //再查当前页数据
+        List<Order> list = orderMapper.pageByUserId(user.getId(),query.safeStatus(),query.offset(),query.safeSize());
+
+        //包装成PageResult返回
+        return new PageResult<Order>(total,query.safePage(),query.safeSize(),list);
+    }
+
+    @Override
+    @Transactional(rollbackFor=Exception.class)
+    public void cancelOrder(String username,Long orderId){
+        //1.先认人
+        User user = userMapper.findByName(username);
+        if(user==null) throw new BusinessException(401,"用户不存在或登录状态已失效");
+
+        //2.找单+防水平越权
+        Order order = orderMapper.findById(orderId);
+        if(order==null) throw new BusinessException(404,"订单不存在");
+        if(!order.getUserId().equals(user.getId())) throw new BusinessException(403,"用户名有误,无法取消其他用户的订单");
+
+        //3.原子改状态
+        int rows = orderMapper.cancelOrderAtomic(orderId,user.getId());
+        if(rows==0)throw new BusinessException(400,"找不到对应订单或订单已取消");
+
+        //4.按权威账本回补库存+事务兜底
+        bookMapper.restoreStock(order.getBookId(),order.getQuantity());
     }
 }

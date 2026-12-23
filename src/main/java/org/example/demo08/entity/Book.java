@@ -13,19 +13,25 @@ public class Book {
 
     private String author;
 
+    private String coverUrl;
+
     private BigDecimal price;
 
     private Integer stock;
 
+    private Integer status = 1;
+
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
 
-    public Book(Long id, String title, String author, BigDecimal price, Integer stock, LocalDateTime createTime, LocalDateTime updateTime) {
+    public Book(Long id, String title, String author, String coverUrl,BigDecimal price, Integer stock, Integer status,LocalDateTime createTime, LocalDateTime updateTime) {
         this.id = id;
         this.title = title;
         this.author = author;
+        this.coverUrl = coverUrl;
         this.price = price;
         this.stock = stock;
+        this.status = status;
         this.createTime = createTime;
         this.updateTime = updateTime;
     }
@@ -38,6 +44,14 @@ public class Book {
 
     public void setAuthor(String author) {
         this.author = author;
+    }
+
+    public String getCoverUrl() {
+        return coverUrl;
+    }
+
+    public void setCoverUrl(String coverUrl) {
+        this.coverUrl = coverUrl;
     }
 
     public BigDecimal getPrice() {
@@ -70,6 +84,14 @@ public class Book {
 
     public void setStock(Integer stock) {
         this.stock = stock;
+    }
+
+    public Integer getStatus() {
+        return status;
+    }
+
+    public void setStatus(Integer status) {
+        this.status = status;
     }
 
     public String getTitle() {
