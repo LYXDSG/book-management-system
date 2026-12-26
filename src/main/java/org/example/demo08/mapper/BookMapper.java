@@ -75,4 +75,17 @@ public interface BookMapper {
     //补库存
     @Update("update book set stock=stock+#{quantity} where id=#{id}")
     int restoreStock (@Param("id")Long id, @Param("quantity")Integer quantity);
+
+    @Select("select * from book where (#{status} is null or status = #{status}) and " +
+            "(title like concat('%',#{keyword},'%') or author like concat('%',#{keyword},'%')) " +
+            "order by ${sortBy} ${order} limit #{offset},#{size}")
+    List<Book> pageForAdmin(@Param("status")Integer status ,@Param("keyword")String keyword,
+                            @Param("sortBy")String sortBy,@Param("order")String order,
+                            @Param("offset")int offset,@Param("size")int size);
+    //Q1：为啥有俩用的是基本数据类型，而不是引用数据类型
+    //Q2：这里status是怎么处理的，#{status} is null是啥意思传入的参数是null吗，有何意义
+    //Q3：为啥管理员需要新的查书接口，不能沿用以前那个吗，为啥
+    @Select("select count(*) from book where (#{status} is null or status=#{status}) and " +
+            "(title like concat('%',#{keyword},'%') or author like concat('%',#{keyword},'%'))")
+    Long countForAdmin(@Param("status")Integer status,@Param("keyword")String keyword);
 }

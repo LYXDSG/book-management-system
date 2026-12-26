@@ -1,21 +1,21 @@
 package org.example.demo08.controller;
 
+import org.example.demo08.common.LoginUser;
 import org.example.demo08.common.TokenStore;
+import org.example.demo08.common.UserContext;
 import org.example.demo08.dto.LoginDTO;
 import org.example.demo08.entity.User;
 import org.example.demo08.interceptor.LoginInterceptor;
 import org.example.demo08.service.UserService;
 import org.springframework.http.MediaType;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import javax.print.attribute.standard.Media;
-
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -66,9 +66,11 @@ public class AuthControllerTest {
     void login_success_shouldReturnTokenJson() throws Exception{
         //1.arrange,教替身演习
         User user = new User();
+        user.setId(1L);
         user.setUsername("alice");
+        user.setRole("USER");
         when(userService.login(any(LoginDTO.class))).thenReturn(user);
-        when(tokenStore.create(anyString())).thenReturn("mock-token-888");
+        when(tokenStore.create(any(LoginUser.class))).thenReturn("mock-token-888");
 
         String Json= """
                 {"username":"alice","password":"abc123"}
@@ -80,7 +82,28 @@ public class AuthControllerTest {
                 .andExpect(status().isOk())//状态行
                 .andExpect(jsonPath("$.code").value(200))//响应体返回码
                 .andExpect(jsonPath("$.msg").value("登录成功"))//响应体信息
-                .andExpect(jsonPath("$.data").value("mock-token-888"));//响应体内容页分发的token
+                .andExpect(jsonPath("$.data.token").value("mock-token-888"))
+                .andExpect(jsonPath("$.data.userId").value(1))
+                .andExpect(jsonPath("$.data.username").value("alice"))
+                .andExpect(jsonPath("$.data.role").value("USER"))
+                .andExpect(jsonPath("$.data.password").doesNotExist());
 
+        // 铁证：/api/auth/login 不走 LoginInterceptor，绝不能残留 ThreadLocal！
+        assertNull(UserContext.get(), "login 不走拦截器，绝不能在 ThreadLocal 残留用户信息！");
+    }
+
+    @Test
+    void me_withValidToken_shouldReturnProfileAndClearThreadLocal() throws Exception {
+        when(tokenStore.getUser("ok-token")).thenReturn(new LoginUser(7L, "alice", "ADMIN"));
+
+        mockMvc.perform(get("/api/auth/me").header("token", "ok-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.userId").value(7))
+                .andExpect(jsonPath("$.data.username").value("alice"))
+                .andExpect(jsonPath("$.data.role").value("ADMIN"));
+
+        // 铁证：请求结束后 afterCompletion 必须把当前线程 ThreadLocal 清干净！
+        assertNull(UserContext.get(), "afterCompletion 必须清空 ThreadLocal，防线程池复用串号！");
     }
 }

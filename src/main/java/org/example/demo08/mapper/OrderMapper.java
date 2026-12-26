@@ -1,7 +1,9 @@
 package org.example.demo08.mapper;
 
 import org.apache.ibatis.annotations.*;
+import org.example.demo08.common.PageResult;
 import org.example.demo08.entity.Order;
+import org.example.demo08.vo.AdminOrderVO;
 
 import java.util.List;
 
@@ -55,4 +57,20 @@ public interface OrderMapper {
             "and user_id =#{userId} and status='PAID'")
     int cancelOrderAtomic(@Param("id")Long id,@Param("userId")Long userId);
 
+    @Select("select o.*,u.username from t_order o left join t_user u on o.user_id=u.id " +
+            "where (#{status} is null or #{status}='' or o.status =#{status}) " +
+            "and (#{orderNo} is null or #{orderNo}='' or o.order_no like concat('%',#{orderNo},'%')) " +
+            "order by o.id desc " +
+            "limit #{offset},#{size}")
+    List<AdminOrderVO> pageForAdmin(@Param("status")String status, @Param("orderNo")String orderNo,
+                                          @Param("offset")int offset, @Param("size")int size);
+    //Q1：为啥要这个OrderNo入参，这玩意儿不是纯杂乱编码吗，怎么用这个分啊，加上每次调用还要多一个参数，这里的必要性是什么
+    //Q2：这里的status和orderNo是怎么查的，解释一下sql的where逻辑
+    //Q3：sql里面给表取别名生效范围是多大，只在本sql里有效还是全局有效
+    //Q4：为啥这里没用按sortBy和order，订单项不用排序方式吗还是只是暂时没加
+
+    @Select("select count(*) from t_order o " +
+            "where (#{status} is null or #{status}='' or o.status=#{status}) " +
+            "and (#{orderNo} is null or #{orderNo}='' or o.order_no like concat('%',#{orderNo},'%'))")
+    long countForAdmin(@Param("status")String status, @Param("orderNo")String orderNo);
 }

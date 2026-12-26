@@ -2,13 +2,18 @@ package org.example.demo08.controller;
 
 
 import jakarta.validation.Valid;
+import org.example.demo08.common.PageResult;
+import org.example.demo08.common.RequireRole;
 import org.example.demo08.common.Result;
+import org.example.demo08.dto.AdminBookQuery;
 import org.example.demo08.dto.BookStatusDTO;
+import org.example.demo08.entity.Book;
 import org.example.demo08.service.BookService;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/admin/books")
+@RequireRole("ADMIN")
 public class AdminBookController {
     private final BookService bookService;
     public AdminBookController(BookService bookService){
@@ -30,5 +35,11 @@ public class AdminBookController {
         bookService.updateStatus(id,dto.getStatus());
         return Result.ok(dto.getStatus()==1?"已上架":"已下架",null);
 
+    }
+
+    @GetMapping
+    @RequireRole("ADMIN")
+    public Result<PageResult<Book>>page(@Valid AdminBookQuery query){
+        return Result.ok("获取成功",bookService.pageForAdmin(query));
     }
 }

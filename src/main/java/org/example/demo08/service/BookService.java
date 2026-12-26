@@ -1,6 +1,7 @@
 package org.example.demo08.service;
 
 import org.example.demo08.common.PageResult;
+import org.example.demo08.dto.AdminBookQuery;
 import org.example.demo08.dto.BookQuery;
 import org.springframework.stereotype.Service;
 import org.example.demo08.entity.Book;
@@ -18,6 +19,8 @@ public interface BookService {
     PageResult<Book> page(BookQuery query);
     //分页返回统一分页体
     //单独练习一下这种多DTO的分页操作怎么敲，实现又是怎样的
+
+    PageResult<Book> pageForAdmin(AdminBookQuery query);
 
     Book getById(Long id);
     //按id查一本，查不到抛BusinessException（404）

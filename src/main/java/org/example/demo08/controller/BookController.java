@@ -2,6 +2,7 @@ package org.example.demo08.controller;
 
 import jakarta.validation.Valid;
 import org.example.demo08.common.PageResult;
+import org.example.demo08.common.RequireRole;
 import org.example.demo08.common.Result;
 import org.example.demo08.dto.BookDTO;
 import org.example.demo08.dto.BookQuery;
@@ -39,6 +40,7 @@ public class BookController {
     //@RequestMapping把JSON反序列化成Book对象，@Valid触发BookDTO上的@NotBlank/@NotNull/@Min校验
     //校验不过会抛异常，被GlobalExceptionHandler接住，返回400+人话提示
     @PostMapping
+    @RequireRole("ADMIN")
     public Result<Long> create (@RequestBody@Valid BookDTO dto){
         //把点菜单（DTO）转成要入库的对象（实体），这一步必须写，两者不是一个类
         Book book =new Book();
@@ -55,6 +57,7 @@ public class BookController {
     //PUT/api/books/3+JSON体
     //路径上的id才是权威id，先set进对象，防止请求体里带一个别的id把数据改错
     @PutMapping("/{id}")
+    @RequireRole("ADMIN")
     public Result<Void> update(@PathVariable Long id ,@RequestBody@Valid BookDTO dto){
         Book book=new Book();
         book.setId(id);
@@ -70,6 +73,7 @@ public class BookController {
     //A6；删除（必须登录）
     //DELETE/api/books/3
     @DeleteMapping("/{id}")
+    @RequireRole("ADMIN")
     public Result<Void> delete(@PathVariable Long id){
         bookService.delete(id);
         return Result.ok("删除成功",null);

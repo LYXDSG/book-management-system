@@ -1,6 +1,7 @@
 package org.example.demo08.controller;
 
 import org.example.demo08.common.BusinessException;
+import org.example.demo08.common.LoginUser;
 import org.example.demo08.common.PageResult;
 import org.example.demo08.common.TokenStore;
 import org.example.demo08.dto.BookDTO;
@@ -88,7 +89,7 @@ public class BookControllerTest {
     @Test
     void deleteAFakeBookWithToken_shouldReturn404() throws Exception{
         //1.arrange
-        when(tokenStore.getUsername("ok-token")).thenReturn("alice");
+        when(tokenStore.getUser("ok-token")).thenReturn(new LoginUser(1L, "admin", "ADMIN"));
         //名字随便回，回了就能通过token那关
         //这个token随机生成的怎么模拟，为啥这里的token填的这个.
         //看到下面请求头里出现token了正常流程的token也是先通过随机生成然后装到请求头里面吗
@@ -114,5 +115,17 @@ public class BookControllerTest {
                 .andExpect(jsonPath("$.code").value(404))
                 .andExpect(jsonPath("$.msg").value("要删除的图书不存在：id=1"));
         verify(bookService,times(1)).delete(anyLong());
+    }
+
+    @Test
+    void deleteBookAsNormalUser_shouldReturn403() throws Exception {
+        when(tokenStore.getUser("user-token")).thenReturn(new LoginUser(2L, "alice", "USER"));
+
+        mockMvc.perform(delete("/api/books/1")
+                        .header("token", "user-token"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403));
+
+        verify(bookService, never()).delete(anyLong());
     }
 }

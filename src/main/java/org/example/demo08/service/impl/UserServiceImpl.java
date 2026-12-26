@@ -51,6 +51,8 @@ public class UserServiceImpl implements UserService {
         user.setPassword(hash);
         //4.组装User
         user.setUsername(safeName);
+        //新增，手动写死组装role角色，绝不接收前端传role，防垂直越权
+        user.setRole("USER");
         //5.插入一个新用户
         try {
             userMapper.insert(user);

@@ -11,7 +11,7 @@ public interface UserMapper {
     User findByName (@Param("username") String username);
     //找不到不是错误，返回Null是正常结果
 
-    @Insert("insert into t_user (username,password) values(#{username},#{password}) ")
+    @Insert("insert into t_user (username,password,role) values(#{username},#{password},#{role}) ")
     @Options(useGeneratedKeys=true,keyProperty="id")
     //回填数据库的自增id到user对象
     int insert(User user);

@@ -2,6 +2,8 @@ package org.example.demo08.service.impl;
 
 import org.example.demo08.common.BusinessException;
 import org.example.demo08.common.PageResult;
+import org.example.demo08.common.Result;
+import org.example.demo08.dto.AdminOrderQuery;
 import org.example.demo08.dto.OrderCreateDTO;
 import org.example.demo08.dto.OrderQuery;
 import org.example.demo08.entity.Book;
@@ -11,6 +13,7 @@ import org.example.demo08.mapper.BookMapper;
 import org.example.demo08.mapper.OrderMapper;
 import org.example.demo08.mapper.UserMapper;
 import org.example.demo08.service.OrderService;
+import org.example.demo08.vo.AdminOrderVO;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -106,5 +109,13 @@ public class OrderServiceImpl implements OrderService {
 
         //4.按权威账本回补库存+事务兜底
         bookMapper.restoreStock(order.getBookId(),order.getQuantity());
+    }
+
+    @Override
+    public PageResult<AdminOrderVO> listAllOrders(AdminOrderQuery query) {
+        long total = orderMapper.countForAdmin(query.safeStatus(),query.safeOrderNo());
+        if(total==0) return new PageResult<>(0,query.safePage(),query.safeSize(),List.of());
+        List<AdminOrderVO> list = orderMapper.pageForAdmin(query.safeStatus(),query.safeOrderNo(),query.offset(),query.safeSize());
+        return new PageResult<>(total,query.safePage(),query.safeSize(),list);
     }
 }

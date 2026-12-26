@@ -1,10 +1,14 @@
 package org.example.demo08.service;
 
 import org.example.demo08.common.BusinessException;
+import org.example.demo08.common.PageResult;
+import org.example.demo08.dto.AdminBookQuery;
+import org.example.demo08.dto.AdminOrderQuery;
 import org.example.demo08.dto.OrderCreateDTO;
 import org.example.demo08.entity.Book;
 import org.example.demo08.entity.Order;
 import org.example.demo08.mapper.BookMapper;
+import org.example.demo08.vo.AdminOrderVO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,14 +27,17 @@ import static org.junit.jupiter.api.Assertions.*;
 public class OrderTransactionAndConcurrencyTest {
 
     private final OrderService orderService;
+    private final BookService bookService;
     private final BookMapper bookMapper;
     private final JdbcTemplate jdbcTemplate; // 仅用于测试准备与清理脏数据
 
     @Autowired // 复习闪卡第2辑 #02：JUnit 5 测试类构造器必须显式加 @Autowired
     public OrderTransactionAndConcurrencyTest(OrderService orderService,
+                                              BookService bookService,
                                               BookMapper bookMapper,
                                               JdbcTemplate jdbcTemplate) {
         this.orderService = orderService;
+        this.bookService = bookService;
         this.bookMapper = bookMapper;
         this.jdbcTemplate = jdbcTemplate;
     }
@@ -232,6 +239,52 @@ public class OrderTransactionAndConcurrencyTest {
             assertEquals("CANCELLED", finalStatus);
         } finally {
             pool.shutdown();
+            if (bookId != null) {
+                jdbcTemplate.update("DELETE FROM t_order WHERE book_id = ?", bookId);
+                jdbcTemplate.update("DELETE FROM book WHERE id = ?", bookId);
+            }
+            jdbcTemplate.update("DELETE FROM t_user WHERE username = ?", testUser);
+        }
+    }
+
+    // ==================== 实验④：真 MySQL 验证后台联表查询与下架书可见性 ====================
+    @Test
+    void adminQueries_realMysqlLeftJoinAndStatusFilter() {
+        String testUser = "admin_q_" + UUID.randomUUID().toString().substring(0, 8);
+        Long bookId = null;
+        try {
+            jdbcTemplate.update("INSERT INTO t_user (username, password, role) VALUES (?, ?, 'USER')", testUser, "test_pwd");
+            Book book = new Book();
+            book.setTitle("后台联表验SQL书_" + testUser);
+            book.setAuthor("tester");
+            book.setPrice(new BigDecimal("29.00"));
+            book.setStock(5);
+            bookMapper.insert(book);
+            bookId = book.getId();
+
+            OrderCreateDTO dto = new OrderCreateDTO();
+            dto.setBookId(bookId);
+            dto.setQuantity(1);
+            Order order = orderService.createOrder(testUser, dto);
+
+            // 下架该书，验证后台按 status=0 能搜到它
+            bookService.updateStatus(bookId, 0);
+            AdminBookQuery bq = new AdminBookQuery();
+            bq.setKeyword(testUser);
+            bq.setStatus(0);
+            PageResult<Book> bookPage = bookService.pageForAdmin(bq);
+            assertEquals(1, bookPage.getTotal());
+            assertEquals(0, bookPage.getList().get(0).getStatus());
+
+            // 验证后台订单 LEFT JOIN t_user 按 orderNo 精准查到并带出买家 username
+            AdminOrderQuery oq = new AdminOrderQuery();
+            oq.setOrderNo(order.getOrderNo());
+            oq.setStatus("PAID");
+            PageResult<AdminOrderVO> orderPage = orderService.listAllOrders(oq);
+            assertEquals(1, orderPage.getTotal());
+            assertEquals(testUser, orderPage.getList().get(0).getUsername());
+            assertEquals(order.getOrderNo(), orderPage.getList().get(0).getOrderNo());
+        } finally {
             if (bookId != null) {
                 jdbcTemplate.update("DELETE FROM t_order WHERE book_id = ?", bookId);
                 jdbcTemplate.update("DELETE FROM book WHERE id = ?", bookId);

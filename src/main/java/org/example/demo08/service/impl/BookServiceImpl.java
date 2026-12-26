@@ -2,6 +2,7 @@ package org.example.demo08.service.impl;
 
 import org.example.demo08.common.BusinessException;
 import org.example.demo08.common.PageResult;
+import org.example.demo08.dto.AdminBookQuery;
 import org.example.demo08.dto.BookQuery;
 import org.example.demo08.mapper.BookMapper;
 import org.example.demo08.mapper.OrderMapper;
@@ -40,6 +41,15 @@ public class BookServiceImpl implements BookService {
         //MyBatis是如何生成具体实现类的，实现类里面的逻辑是啥，是SQL语句决定的吗
         return new PageResult<>(total,query.getPage(),query.getSize(),list);
 
+    }
+
+    @Override
+    public PageResult<Book> pageForAdmin(AdminBookQuery query){
+        String keyword =query.safeKeyword();
+        long total =bookMapper.countForAdmin(query.getStatus(),keyword);
+        if(total==0) return new PageResult<>(0,query.getPage(),query.getSize(), List.of());
+        List<Book> list=bookMapper.pageForAdmin(query.getStatus(),keyword,query.safeSortBy(),query.safeOrder(),query.offset(),query.getSize());
+        return new PageResult<>(total,query.getPage(),query.getSize(),list);
     }
 
     @Override

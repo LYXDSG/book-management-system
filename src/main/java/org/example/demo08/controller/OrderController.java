@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.example.demo08.common.PageResult;
 import org.example.demo08.common.Result;
+import org.example.demo08.common.UserContext;
 import org.example.demo08.dto.OrderCreateDTO;
 import org.example.demo08.dto.OrderQuery;
 import org.example.demo08.entity.Order;
@@ -23,25 +24,31 @@ public class OrderController {
 
     @PostMapping
     //记住这个username的取法
-    public Result<Order> createOrder(HttpServletRequest request,
-    @RequestBody @Valid OrderCreateDTO dto){
-        String username = (String)request.getAttribute(LoginInterceptor.LOGIN_USER);
+//    public Result<Order> createOrder(HttpServletRequest request,
+//    @RequestBody @Valid OrderCreateDTO dto){
+//        String username = (String)request.getAttribute(LoginInterceptor.LOGIN_USER);
+//        Order order=orderService.createOrder(username,dto);
+//        return Result.ok("下单成功",order);
+//    }
+    //26.12.25 改为ThreadLocal写法，上面留一个样板
+    public Result<Order> createOrder(
+                                     @RequestBody @Valid OrderCreateDTO dto){
+        String username = UserContext.getUsername();
         Order order=orderService.createOrder(username,dto);
         return Result.ok("下单成功",order);
     }
 
     @GetMapping
     public Result<PageResult<Order>> listMyOrders(
-            HttpServletRequest request,
             //GetMapping没有JSON不能用@RequestBody
             @Valid OrderQuery query) {
-        String username = (String) request.getAttribute(LoginInterceptor.LOGIN_USER);
+        String username = UserContext.getUsername();
         return Result.ok(orderService.listMyOrders(username,query));
     }
 
     @PostMapping("/{id}/cancel")
-    public Result<Void> cancelOrder(HttpServletRequest request,@PathVariable Long id){
-        String username = (String) request.getAttribute(LoginInterceptor.LOGIN_USER);
+    public Result<Void> cancelOrder(@PathVariable Long id){
+        String username = UserContext.getUsername();
         orderService.cancelOrder(username,id);
         return Result.ok("订单已取消，库存已回补",null);
     }
