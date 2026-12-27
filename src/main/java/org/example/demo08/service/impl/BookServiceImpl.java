@@ -2,17 +2,22 @@ package org.example.demo08.service.impl;
 
 import org.example.demo08.common.BusinessException;
 import org.example.demo08.common.PageResult;
+import org.example.demo08.common.RedisKeys;
 import org.example.demo08.dto.AdminBookQuery;
 import org.example.demo08.dto.BookQuery;
 import org.example.demo08.mapper.BookMapper;
 import org.example.demo08.mapper.OrderMapper;
 import org.example.demo08.service.BookService;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.example.demo08.entity.Book;
+import tools.jackson.databind.ObjectMapper;
 //import java.awt.print.Book;
 //已在系统自动导入中排除此项导入，ctrl+Alt+s可快速调出设置
+import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 
@@ -20,10 +25,15 @@ public class BookServiceImpl implements BookService {
 
     private final BookMapper bookMapper;
     private final OrderMapper orderMapper;
-    public BookServiceImpl(BookMapper bookMapper,OrderMapper orderMapper)
+    private final ObjectMapper objectMapper;
+    private final StringRedisTemplate srt;
+
+    public BookServiceImpl(BookMapper bookMapper,OrderMapper orderMapper,ObjectMapper objectMapper,StringRedisTemplate srt)
     {
         this.bookMapper=bookMapper;
         this.orderMapper=orderMapper;
+        this.objectMapper=objectMapper;
+        this.srt=srt;
     }
 
     @Override
@@ -52,14 +62,45 @@ public class BookServiceImpl implements BookService {
         return new PageResult<>(total,query.getPage(),query.getSize(),list);
     }
 
-    @Override
+//    @Override
+//    public Book getById(Long id){
+////        if(bookMapper.findById(id)==null) throw new BusinessException(404,"图书不存在：id="+id);
+////        return bookMapper.findById(id);
+//        Book book = bookMapper.findById(id);
+//        if(book == null) throw new BusinessException(404,"图书不存在：id="+id);
+//        return book;
+//    }
+
+    @Override    //Redis版 26.12.27
     public Book getById(Long id){
-//        if(bookMapper.findById(id)==null) throw new BusinessException(404,"图书不存在：id="+id);
-//        return bookMapper.findById(id);
+        //1.拼出唯一key
+        String key = RedisKeys.bookDetailKey(id);
+        //2.先查Redis
+        String cached = srt.opsForValue().get(key);
+        //3.判断缓存是否命中
+        if(cached!=null){
+            //先看是没有"NULL"占位，如果有，说明已经查过库了，确认没有书。没有的话就是真的
+            //Q1；还是没太懂这里这个顺序，再帮我强化一下
+            if(RedisKeys.NULL_CACHE_VALUE.equals(cached))throw new BusinessException(404,"图书不存在id="+id);
+            return objectMapper.readValue(cached,Book.class);
+        }
+        //4.缓存未命中，回源头查MySQL
         Book book = bookMapper.findById(id);
-        if(book == null) throw new BusinessException(404,"图书不存在：id="+id);
+        if(book==null){
+//            cached="NULL"; 不能直接这么赋值，每次find都会创建新的cached，只改这里的没用，要改Redis的
+            //Q2：为啥非要给NULL赋值成那么大一堆，写起来不是更麻烦吗，为了区分不同NULL吗
+            srt.opsForValue().set(RedisKeys.bookDetailKey(id),RedisKeys.NULL_CACHE_VALUE,RedisKeys.NULL_CACHE_TTL);
+            throw new BusinessException(404,"图书不存在id="+id);
+        }
+        //查到书了，给Redis赋值然后再返回
+        Duration ttl = RedisKeys.BOOK_DETAIL_TTL.plusSeconds(ThreadLocalRandom.current().nextLong(300));
+        //book对象转JSON
+        String json = objectMapper.writeValueAsString(book);
+        srt.opsForValue().set(RedisKeys.bookDetailKey(id),json,ttl);
         return book;
     }
+
+
 
     @Override
     @Transactional(rollbackFor=Exception.class)
@@ -82,6 +123,9 @@ public class BookServiceImpl implements BookService {
         //就是要把传入的book参数的id改成和参数传的那个id，
         //不然update不会找参数传的那个id的位置修改而是根据book的id来改
         bookMapper.update(book);
+        //修改成功后改Redis
+        srt.delete(RedisKeys.bookDetailKey(id));
+
     }
 
     @Override
@@ -101,6 +145,7 @@ public class BookServiceImpl implements BookService {
         if(orderMapper.countByBookId(id)>0) throw new BusinessException(400,"该图书已有历史订单请改用下架");
         int rows = bookMapper.deleteById(id);
         if(rows==0) throw new BusinessException(404,"要删除的图书不存在：id="+id);
+        srt.delete(RedisKeys.bookDetailKey(id));
     }
 
     @Override
@@ -109,5 +154,6 @@ public class BookServiceImpl implements BookService {
         if(status==null||(status!=0&&status!=1)) throw new BusinessException(400,"status不能为null，只能是1（在售），0（下架）");
         int rows = bookMapper.updateStatus(id,status);
         if(rows==0) throw new BusinessException(404,"要修改的图书不存在：id="+id);
+        srt.delete(RedisKeys.bookDetailKey(id));
     }
 }

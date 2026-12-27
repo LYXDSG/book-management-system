@@ -66,7 +66,7 @@ public class OrderTransactionAndConcurrencyTest {
             dto.setBookId(bookId);
             dto.setQuantity(2000);
 
-            assertThrows(Exception.class, () -> orderService.createOrder(testUser, dto));
+            assertThrows(Exception.class, () -> orderService.createOrder(testUser, dto, null));
 
             // 3. 查真实 MySQL：验证 @Transactional 把刚才扣掉的库存完好无损回滚回了 2500！
             Book afterBook = bookMapper.findById(bookId);
@@ -121,7 +121,7 @@ public class OrderTransactionAndConcurrencyTest {
                         OrderCreateDTO dto = new OrderCreateDTO();
                         dto.setBookId(targetBookId);
                         dto.setQuantity(1);
-                        orderService.createOrder(testUser, dto);
+                        orderService.createOrder(testUser, dto, null);
                         successCount.incrementAndGet();
                     } catch (BusinessException e) {
                         stockOutCount.incrementAndGet(); // 预期：库存不足被原子行锁挡回
@@ -189,7 +189,7 @@ public class OrderTransactionAndConcurrencyTest {
             OrderCreateDTO dto = new OrderCreateDTO();
             dto.setBookId(bookId);
             dto.setQuantity(buyQty);
-            Order order = orderService.createOrder(testUser, dto);
+            Order order = orderService.createOrder(testUser, dto, null);
             assertEquals(initialStock - buyQty, bookMapper.findById(bookId).getStock());
 
             CountDownLatch startGun = new CountDownLatch(1);
@@ -265,7 +265,7 @@ public class OrderTransactionAndConcurrencyTest {
             OrderCreateDTO dto = new OrderCreateDTO();
             dto.setBookId(bookId);
             dto.setQuantity(1);
-            Order order = orderService.createOrder(testUser, dto);
+            Order order = orderService.createOrder(testUser, dto, null);
 
             // 下架该书，验证后台按 status=0 能搜到它
             bookService.updateStatus(bookId, 0);

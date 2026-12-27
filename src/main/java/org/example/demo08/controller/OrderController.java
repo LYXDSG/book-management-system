@@ -31,10 +31,11 @@ public class OrderController {
 //        return Result.ok("下单成功",order);
 //    }
     //26.12.25 改为ThreadLocal写法，上面留一个样板
-    public Result<Order> createOrder(
-                                     @RequestBody @Valid OrderCreateDTO dto){
+    public Result<Order> createOrder(@RequestBody @Valid OrderCreateDTO dto,
+                                     //required=false是为了兼容没带这个header的老调用
+                                     @RequestHeader(value="Idempotency-Key",required=false)String idempotencyKey){
         String username = UserContext.getUsername();
-        Order order=orderService.createOrder(username,dto);
+        Order order=orderService.createOrder(username,dto,idempotencyKey);
         return Result.ok("下单成功",order);
     }
 

@@ -11,7 +11,7 @@ import java.util.List;
 
 public interface OrderService {
    //创建订单
-    Order createOrder(String username, OrderCreateDTO dto);
+    Order createOrder(String username, OrderCreateDTO dto,String idempotencyKey);//idempotency: 幂等
 
     //查看我的订单
     PageResult<Order> listMyOrders(String username, OrderQuery query);
