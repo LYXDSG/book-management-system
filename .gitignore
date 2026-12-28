@@ -34,3 +34,6 @@ build/
 
 ### 本地配置（含数据库密码，永远不进仓库）###
 src/main/resources/application.yml
+
+#本地图片
+uploads/

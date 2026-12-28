@@ -9,12 +9,14 @@ import org.example.demo08.dto.AdminOrderQuery;
 import org.example.demo08.entity.Book;
 import org.example.demo08.interceptor.LoginInterceptor;
 import org.example.demo08.service.BookService;
+import org.example.demo08.service.FileStorageService;
 import org.example.demo08.service.OrderService;
 import org.example.demo08.vo.AdminOrderVO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -24,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -40,6 +43,9 @@ public class AdminRbacControllerTest {
 
     @MockitoBean
     private BookService bookService;
+
+    @MockitoBean
+    private FileStorageService fileStorageService;
 
     @MockitoBean
     private OrderService orderService;
@@ -121,6 +127,34 @@ public class AdminRbacControllerTest {
                 .andExpect(jsonPath("$.data.list[0].status").value(0));
 
         verify(bookService, times(1)).pageForAdmin(any(AdminBookQuery.class));
+        assertNull(UserContext.get());
+    }
+
+    @Test
+    void uploadCover_asNormalUser_shouldReturn403() throws Exception {
+        when(tokenStore.getUser("user-token")).thenReturn(new LoginUser(2L, "alice", "USER"));
+        MockMultipartFile file = new MockMultipartFile("file", "cover.png", "image/png", new byte[]{1, 2, 3});
+
+        mockMvc.perform(multipart("/api/admin/books/cover").file(file).header("token", "user-token"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403));
+
+        verify(fileStorageService, never()).saveBookCover(any());
+        assertNull(UserContext.get());
+    }
+
+    @Test
+    void uploadCover_asAdmin_shouldReturn200WithCoverUrl() throws Exception {
+        when(tokenStore.getUser("admin-token")).thenReturn(new LoginUser(1L, "rootAdmin", "ADMIN"));
+        when(fileStorageService.saveBookCover(any())).thenReturn("/uploads/covers/demo123.png");
+        MockMultipartFile file = new MockMultipartFile("file", "cover.png", "image/png", new byte[]{1, 2, 3});
+
+        mockMvc.perform(multipart("/api/admin/books/cover").file(file).header("token", "admin-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data").value("/uploads/covers/demo123.png"));
+
+        verify(fileStorageService, times(1)).saveBookCover(any());
         assertNull(UserContext.get());
     }
 }

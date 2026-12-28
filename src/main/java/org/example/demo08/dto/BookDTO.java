@@ -4,6 +4,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 
@@ -18,6 +19,8 @@ public class BookDTO {
     @NotNull(message="库存不能为空")
     @Min(value=0,message="库存不能为负数")
     private Integer stock;
+    @Size(max = 255, message = "封面地址不能超过255字符")
+    private String coverUrl;
 
     public String getTitle() {
         return title;
@@ -49,5 +52,13 @@ public class BookDTO {
 
     public void setStock(Integer stock) {
         this.stock = stock;
+    }
+
+    public String getCoverUrl() {
+        return coverUrl;
+    }
+
+    public void setCoverUrl(String coverUrl) {
+        this.coverUrl = coverUrl;
     }
 }

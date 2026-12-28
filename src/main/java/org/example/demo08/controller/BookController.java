@@ -48,6 +48,7 @@ public class BookController {
         book.setAuthor(dto.getAuthor());
         book.setPrice(dto.getPrice());
         book.setStock(dto.getStock());
+        book.setCoverUrl(dto.getCoverUrl());
         Long id=bookService.create(book);
         return Result.ok("新增成功",id);
         //data是新增记录的id，前端可以立刻拿它查看详情
@@ -65,6 +66,7 @@ public class BookController {
         book.setAuthor(dto.getAuthor());
         book.setPrice(dto.getPrice());
         book.setStock(dto.getStock());
+        book.setCoverUrl(dto.getCoverUrl());
         bookService.update(id,book);
         return Result.ok("修改成功",null);
         //Q：为啥这里data返回null但新增要返回id

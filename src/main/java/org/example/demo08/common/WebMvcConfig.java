@@ -1,17 +1,24 @@
 package org.example.demo08.common;
 
 import org.example.demo08.interceptor.LoginInterceptor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+import java.nio.file.Paths;
+
 @Configuration
 
 public class WebMvcConfig implements WebMvcConfigurer {
 
     private final LoginInterceptor loginInterceptor;
-    public WebMvcConfig (LoginInterceptor loginInterceptor){
+    private final String uploadDir;
+    public WebMvcConfig (LoginInterceptor loginInterceptor, @Value("${app.upload-dir:uploads}")String uploadDir){
         this.loginInterceptor=loginInterceptor;
+        this.uploadDir=uploadDir;
     }
 
     @Override
@@ -38,4 +45,18 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 .maxAge(3600);
     }
     //Q：CORS介绍+系统学
+
+    //M17IO新增，告诉SpringBoot，凡是/uploads/**开头的URL自动去本机的对应文件夹找
+    //真实图片给浏览器而不是在本项目的resources文件夹里面找
+    @Override
+    public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        //Q1：这一大段是干啥，toUri()是什么，URI和URL啥关系
+        String location = Paths.get(uploadDir).toAbsolutePath().normalize().toUri().toString();
+        //如果启动时uploads目录还不存在，toUri()末尾不会自动带/，
+        //而Spring静态映射必须以/结尾，所以这里手动添加一个/
+        if(!location.endsWith("/")) location+="/";
+        //Q2：这里这个Handler干嘛的为啥存的路径
+        registry.addResourceHandler("/uploads/**")
+                .addResourceLocations(location);
+    }
 }

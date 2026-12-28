@@ -8,6 +8,7 @@ import org.springframework.validation.BindException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.stream.Collectors;
 
@@ -56,4 +57,10 @@ public class GlobalExceptionHandler {
     }
     //Q:这里这个e为啥不用e.getCode(),而是直接手写500。这里要是用e.getCode()会怎么样,
     //Q:为啥Exception没有getCode，只有自己写的异常才带吗
+
+    //M17新增处理上传图片尺寸问题，yml比业务代码早，不用这个接不住yml参数报的错
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+        public Result<Void> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException e){
+        return Result.fail(400,"上传文件大小不能超过2MB");
+        }
 }

@@ -43,12 +43,12 @@ public interface BookMapper {
     //Q：参数表示自增id，注解为什么能返回修改值？
     //A：返回修改元组数是JDBC的默认规则，用long，int时返回值就是修改值，
     //用void就丢弃返回值，用boolean返回值>0就是true。属于约定
-    @Insert("insert into book (title,author,price,stock) values (#{title},#{author},#{price},#{stock})")
+    @Insert("insert into book (title,author,cover_url,price,stock) values (#{title},#{author},#{coverUrl},#{price},#{stock})")
     int insert (Book book);
 
 
     //修改：create_time不动（插入时间），update_time由数据库自动刷新，所以都不填入参数
-    @Update("update book set title =#{title},author=#{author},price=#{price}, " +
+    @Update("update book set title =#{title},author=#{author},cover_url=#{coverUrl},price=#{price}, " +
             "stock=#{stock} where id =#{id}")
     int update(Book book);
 
